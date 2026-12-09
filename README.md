@@ -17,8 +17,8 @@
   - **Ödünç Kitaplar (`loaned_books`)**: `school_number` (FK) ve `isbn` (FK) yabancı anahtarları, ödünç tarihi, son teslim tarihi, iade tarihi ve **ödünç anında kaydedilen Raf Numarası & Bölüm Kelimesi**.
 - **İade Anında Rafa Yerleştirme Hatırlatıcısı**:
   - Bir kitap iade alındığında, ödünç verildiği anda kaydedilmiş olan **Bölüm Kelimesi** ve **Raf Numarası** ekranda büyük ve belirgin bir kartta gösterilir.
-- **ISBN ile Otomatik Kitap Bilgisi Doldurma (4 Ücretsiz Kaynak)**:
-  - **Kitapyurdu**, **ISBNSearch.org**, **Google Books** ve **Open Library** üzerinden kitap adı, yazar, yayınevi, sayfa sayısı ve kategori bilgilerini otomatik birleştirip doldurur.
+- **ISBN ile Otomatik Kitap Bilgisi Doldurma (7 Ücretsiz Kaynak)**:
+  - **BKM Kitap**, **Kitapsepeti**, **Pandora**, **D&R**, **ISBNSearch.org**, **Google Books** ve **Open Library** üzerinden kitap adı, yazar, yayınevi, sayfa sayısı ve kategori bilgilerini paralel sorgulayıp otomatik birleştirir.
 - **Çoklu Veri Ekleme Yöntemleri**:
   - Manuel form (+ ISBN otomatik doldurma)
   - Excel (`.xlsx`) ve CSV dosya yükleme (hazır Türkçe şablonlar ve **MEB e-Okul** sütun tanıma desteği)

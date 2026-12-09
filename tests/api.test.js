@@ -4,9 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../server.js';
 import {
+  parseDrProductHtml,
   parseIsbnSearchHtml,
   parseKitapyurduProductHtml,
   parseKitapyurduSearchHtml,
+  parseTsoftProductData,
+  parseTsoftProductPageHtml,
 } from '../src/isbnService.js';
 
 const tmpDb = path.join(os.tmpdir(), `kutuphane-test-${Date.now()}.db`);
@@ -295,6 +298,50 @@ async function runTests() {
   assert.equal(parsedKy.publisher, 'Yapı Kredi Yayınları');
   assert.equal(parsedKy.page_number, 436);
   assert.equal(parsedKy.category, 'Roman');
+
+  // BKM Kitap (T-Soft) PRODUCT_DATA & product page test with real ISBN 9786059520775 (Noragami 4. Cilt)
+  const sampleBkmSearch = `
+    <script>
+      PRODUCT_DATA.push(JSON.parse('{"code":"9786059520775","name":"Noragami 4. Cilt","brand":"Gerekli \\u015eeyler Yay\\u0131nc\\u0131l\\u0131k","model":"Ada\\u00e7itoka","category":"\\u00c7izgi Roman Kitaplar\\u0131","url":"noragami-4"}'));
+    </script>
+  `;
+  const tsoftList = parseTsoftProductData(sampleBkmSearch);
+  assert.equal(tsoftList.length, 1);
+  assert.equal(tsoftList[0].code, '9786059520775');
+  assert.equal(tsoftList[0].url, 'noragami-4');
+
+  const sampleBkmProduct = `
+    <html><body>
+      <h1 id="productName">Noragami 4. Cilt</h1>
+      <div id="productBrandText">Gerekli Şeyler Yayıncılık</div>
+      <div id="productModelText">Adaçitoka</div>
+      <div>Türü : Çizgi Roman Kitapları</div>
+      <div>Sayfa Sayısı : 196</div>
+      <div>ISBN : 9786059520775</div>
+    </body></html>
+  `;
+  const parsedBkm = parseTsoftProductPageHtml(sampleBkmProduct, '9786059520775', 'BKM Kitap', tsoftList[0]);
+  assert.ok(parsedBkm);
+  assert.equal(parsedBkm.source, 'BKM Kitap');
+  assert.equal(parsedBkm.book_name, 'Noragami 4. Cilt');
+  assert.equal(parsedBkm.author, 'Adaçitoka');
+  assert.equal(parsedBkm.publisher, 'Gerekli Şeyler Yayıncılık');
+  assert.equal(parsedBkm.page_number, 196);
+  assert.equal(parsedBkm.category, 'Gençlik');
+
+  const sampleDrHtml = `
+    <html><head>
+      <script type="application/ld+json">
+        {"@type":"Product","name":"1984","gtin13":"9789750719387","brand":{"name":"Can Yayınları"},"author":{"name":"George Orwell"}}
+      </script>
+    </head><body><div>Sayfa Sayısı: 352</div></body></html>
+  `;
+  const parsedDr = parseDrProductHtml(sampleDrHtml, '9789750719387');
+  assert.ok(parsedDr);
+  assert.equal(parsedDr.source, 'D&R');
+  assert.equal(parsedDr.book_name, '1984');
+  assert.equal(parsedDr.publisher, 'Can Yayınları');
+  assert.equal(parsedDr.page_number, 352);
 
   console.log('TÜM TESTLER BAŞARIYLA GEÇTİ!');
 }

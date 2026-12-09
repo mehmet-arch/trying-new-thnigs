@@ -312,7 +312,7 @@ export function renderBooksView(container, ctx) {
                 </button>
               </div>
               <div id="isbn-fetch-status" class="form-help" style="margin-top:6px;">
-                Kitapyurdu, ISBNSearch.org, Google Books ve Open Library üzerinden kitap adı, yazar, yayınevi ve sayfa sayısını otomatik doldurur.
+                BKM Kitap, Kitapsepeti, Pandora, D&amp;R, ISBNSearch.org, Google Books ve Open Library üzerinden bilgileri otomatik doldurur.
               </div>
             </div>
           `
@@ -388,7 +388,7 @@ export function renderBooksView(container, ctx) {
             return;
           }
           fetchBtn.disabled = true;
-          statusEl.innerHTML = `<span class="spinner spinner-sm"></span> Kitapyurdu, ISBNSearch.org, Google Books ve Open Library sorgulanıyor...`;
+          statusEl.innerHTML = `<span class="spinner spinner-sm"></span> BKM Kitap, Kitapsepeti, Pandora, D&amp;R, ISBNSearch.org, Google Books ve Open Library sorgulanıyor...`;
           try {
             const res = await apiRequest(`/api/books/isbn-fetch/${encodeURIComponent(val)}`);
             document.getElementById('bf-isbn').value = res.isbn || val;
@@ -412,9 +412,12 @@ export function renderBooksView(container, ctx) {
               }
             } else {
               const links = res.external_links
-                ? ` <a href="${esc(res.external_links.isbnsearch)}" target="_blank" rel="noopener">ISBNSearch.org'da Bak</a> • <a href="${esc(res.external_links.kitapyurdu)}" target="_blank" rel="noopener">Kitapyurdu'nda Bak</a>`
+                ? ` <a href="${esc(res.external_links.bkmkitap)}" target="_blank" rel="noopener">BKM Kitap'ta Bak</a> • <a href="${esc(res.external_links.kitapsepeti)}" target="_blank" rel="noopener">Kitapsepeti'nde Bak</a> • <a href="${esc(res.external_links.isbnsearch)}" target="_blank" rel="noopener">ISBNSearch.org'da Bak</a>`
                 : '';
-              statusEl.innerHTML = `<span class="text-danger">${esc(res.error || 'Bilgi bulunamadı.')}</span>${links}`;
+              const diag = Array.isArray(res.diagnostics)
+                ? `<div style="font-size:11.5px; color:var(--ink-muted); margin-top:4px;">Kaynak durumu: ${esc(res.diagnostics.map((d) => `${d.source}: ${d.status}`).join(' | '))}</div>`
+                : '';
+              statusEl.innerHTML = `<span class="text-danger">${esc(res.error || 'Bilgi bulunamadı.')}</span>${links}${diag}`;
             }
           } catch (err) {
             statusEl.innerHTML = `<span class="text-danger">${esc(err.message)}</span>`;
