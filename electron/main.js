@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell } from 'electron';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.js';
+import { setHttpFetcher } from '../src/isbnService.js';
 
 const require = createRequire(import.meta.url);
 const { autoUpdater } = require('electron-updater');
@@ -20,6 +21,7 @@ let updateState = {
   availableVersion: null,
   percent: 0,
   message: '',
+  detail: '',
 };
 
 // Prevent opening multiple conflicting instances on the same school PC
@@ -42,6 +44,27 @@ function broadcastUpdateStatus(patch) {
   }
 }
 
+function formatUpdaterError(err) {
+  const raw = String(err?.message || err || '');
+  if (/404|cannot find latest\.yml|not found/i.test(raw)) {
+    return {
+      message:
+        'Güncelleme dosyasına ulaşılamadı (HTTP 404). GitHub deposu hâlâ "Private" (Gizli) ise otomatik güncelleme çalışmaz; depoyu "Public" (Herkese Açık) yapın.',
+      detail: raw,
+    };
+  }
+  if (/enotfound|err_internet_disconnected|err_name_not_resolved/i.test(raw)) {
+    return {
+      message: 'İnternet bağlantısı kurulamadı. Bilgisayarın ağ bağlantısını veya okul güvenlik duvarını kontrol edin.',
+      detail: raw,
+    };
+  }
+  return {
+    message: 'Güncelleme kontrolü başarısız oldu.',
+    detail: raw,
+  };
+}
+
 function configureAutoUpdater() {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
@@ -51,6 +74,7 @@ function configureAutoUpdater() {
     broadcastUpdateStatus({
       status: 'checking',
       message: 'Yeni güncellemeler kontrol ediliyor...',
+      detail: '',
     });
   });
 
@@ -60,6 +84,7 @@ function configureAutoUpdater() {
       availableVersion: info?.version || '',
       percent: 0,
       message: `Yeni sürüm mevcut: v${info?.version || ''}. İndirmek için tıklayın.`,
+      detail: '',
     });
   });
 
@@ -69,6 +94,7 @@ function configureAutoUpdater() {
       availableVersion: null,
       percent: 0,
       message: `Uygulama güncel (v${app.getVersion()}).`,
+      detail: '',
     });
   });
 
@@ -78,6 +104,7 @@ function configureAutoUpdater() {
       status: 'downloading',
       percent: pct,
       message: `Güncelleme indiriliyor... %${pct}`,
+      detail: '',
     });
   });
 
@@ -87,15 +114,16 @@ function configureAutoUpdater() {
       availableVersion: info?.version || updateState.availableVersion,
       percent: 100,
       message: `v${info?.version || ''} indirildi. Kurmak için uygulamayı yeniden başlatın.`,
+      detail: '',
     });
   });
 
   autoUpdater.on('error', (err) => {
+    const formatted = formatUpdaterError(err);
     broadcastUpdateStatus({
       status: 'error',
-      message:
-        'Güncelleme kontrolü yapılamadı (internet bağlantısı yok veya yayın henüz oluşturulmamış).',
-      detail: err?.message || '',
+      message: formatted.message,
+      detail: formatted.detail,
     });
   });
 }
@@ -122,16 +150,18 @@ function registerIpcHandlers() {
       broadcastUpdateStatus({
         status: 'dev',
         message: 'Otomatik güncelleme yalnızca kurulu .exe sürümünde çalışır.',
+        detail: '',
       });
       return updateState;
     }
     try {
       await autoUpdater.checkForUpdates();
     } catch (err) {
+      const formatted = formatUpdaterError(err);
       broadcastUpdateStatus({
         status: 'error',
-        message: 'Güncelleme kontrolü başarısız oldu.',
-        detail: err?.message || '',
+        message: formatted.message,
+        detail: formatted.detail,
       });
     }
     return updateState;
@@ -144,12 +174,15 @@ function registerIpcHandlers() {
         status: 'downloading',
         percent: 0,
         message: 'Güncelleme indiriliyor...',
+        detail: '',
       });
       await autoUpdater.downloadUpdate();
     } catch (err) {
+      const formatted = formatUpdaterError(err);
       broadcastUpdateStatus({
         status: 'error',
-        message: 'Güncelleme indirilemedi: ' + (err?.message || ''),
+        message: 'Güncelleme indirilemedi: ' + formatted.message,
+        detail: formatted.detail,
       });
     }
     return updateState;
@@ -170,6 +203,10 @@ function registerIpcHandlers() {
 }
 
 async function startEmbeddedServer() {
+  // Use Chromium's native Windows network stack (supports Windows system proxy,
+  // VPN, MEB/antivirus Root CA certificates, and Chrome TLS/IPv4 fallback!)
+  setHttpFetcher((url, options) => net.fetch(url, options));
+
   // Store SQLite DB in userData (AppData\Roaming\...) so .exe updates NEVER erase school data!
   dbFilePath = path.join(app.getPath('userData'), 'library.db');
   const created = createApp(dbFilePath);

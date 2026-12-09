@@ -1,4 +1,5 @@
 import express from 'express';
+import dns from 'node:dns';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,12 @@ import { createBooksRoutes } from './src/routes/booksRoutes.js';
 import { createLoansRoutes } from './src/routes/loansRoutes.js';
 import { createSettingsRoutes } from './src/routes/settingsRoutes.js';
 import { createUsersRoutes } from './src/routes/usersRoutes.js';
+
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch {
+  // ignore on older runtimes
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

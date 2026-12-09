@@ -114,26 +114,38 @@ function looksLikeBotChallenge(html) {
   );
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+let activeFetch = (...args) => globalThis.fetch(...args);
+
+export function setHttpFetcher(fn) {
+  if (typeof fn === 'function') {
+    activeFetch = fn;
+  }
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 9000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
+    const res = await activeFetch(url, {
       redirect: 'follow',
       ...options,
       signal: controller.signal,
     });
-    return res;
-  } catch {
-    return null;
+    return { res, errorReason: null };
+  } catch (err) {
+    const code = err?.cause?.code || err?.code || err?.name || 'fetch_error';
+    return {
+      res: null,
+      errorReason: code === 'AbortError' ? 'timeout' : `net:${code}`,
+    };
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function fetchHtmlPage(url, timeoutMs = 8000) {
-  const res = await fetchWithTimeout(url, { headers: BROWSER_HEADERS }, timeoutMs);
-  if (!res) return { ok: false, reason: 'network_error' };
+async function fetchHtmlPage(url, timeoutMs = 9000) {
+  const { res, errorReason } = await fetchWithTimeout(url, { headers: BROWSER_HEADERS }, timeoutMs);
+  if (!res) return { ok: false, reason: errorReason || 'network_error' };
   if (res.status === 403 || res.status === 429 || res.status === 503) {
     return { ok: false, reason: `http_${res.status}` };
   }
@@ -160,8 +172,8 @@ async function fetchHtmlPage(url, timeoutMs = 8000) {
   }
 }
 
-async function fetchJsonEndpoint(url, extraHeaders = {}, timeoutMs = 7000) {
-  const res = await fetchWithTimeout(
+async function fetchJsonEndpoint(url, extraHeaders = {}, timeoutMs = 8000) {
+  const { res, errorReason } = await fetchWithTimeout(
     url,
     {
       headers: {
@@ -173,7 +185,7 @@ async function fetchJsonEndpoint(url, extraHeaders = {}, timeoutMs = 7000) {
     },
     timeoutMs
   );
-  if (!res) return { ok: false, reason: 'network_error' };
+  if (!res) return { ok: false, reason: errorReason || 'network_error' };
   if (!res.ok) return { ok: false, reason: `http_${res.status}` };
   try {
     const data = await res.json();
@@ -181,6 +193,33 @@ async function fetchJsonEndpoint(url, extraHeaders = {}, timeoutMs = 7000) {
   } catch {
     return { ok: false, reason: 'json_error' };
   }
+}
+
+export async function runNetworkDiagnostics() {
+  const targets = [
+    { name: 'BKM Kitap', url: 'https://www.bkmkitap.com/arama?q=9786059520775' },
+    { name: 'Kitapsepeti', url: 'https://www.kitapsepeti.com/arama?q=9789753638029' },
+    { name: 'Pandora', url: 'https://www.pandora.com.tr/api/search?q=9789753638029' },
+    { name: 'Open Library', url: 'https://openlibrary.org/isbn/9780140328721.json' },
+    { name: 'GitHub Güncelleme (latest.yml)', url: 'https://github.com/mehmet-arch/trying-new-thnigs/releases/latest/download/latest.yml' },
+  ];
+
+  const checks = await Promise.all(
+    targets.map(async (t) => {
+      const t0 = Date.now();
+      const { res, errorReason } = await fetchWithTimeout(
+        t.url,
+        { headers: BROWSER_HEADERS },
+        7000
+      );
+      const ms = Date.now() - t0;
+      if (!res) {
+        return { name: t.name, ok: false, status: errorReason, ms };
+      }
+      return { name: t.name, ok: res.ok, status: `HTTP ${res.status}`, ms };
+    })
+  );
+  return checks;
 }
 
 function extractJsonLdObjects(html) {

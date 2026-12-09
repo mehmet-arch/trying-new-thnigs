@@ -583,7 +583,12 @@ export function renderSettingsView(container, ctx) {
       if (st.status === 'not-available') {
         return `<div class="alert-box alert-info" style="margin:0;">${esc(st.message)}</div>`;
       }
-      return `<div class="alert-box alert-warning" style="margin:0;">${esc(st.message)}</div>`;
+      return `
+        <div class="alert-box alert-warning" style="margin:0;">
+          <div><strong>${esc(st.message)}</strong></div>
+          ${st.detail ? `<div class="mono" style="margin-top:6px; font-size:11.5px; opacity:0.85; word-break:break-word;">Detay: ${esc(st.detail)}</div>` : ''}
+        </div>
+      `;
     };
 
     pane.innerHTML = `
@@ -607,10 +612,12 @@ export function renderSettingsView(container, ctx) {
                 ? `<button type="button" class="btn btn-primary" id="btn-check-updates">Güncellemeleri Kontrol Et</button>`
                 : `<span class="badge badge-neutral">Tarayıcı Modu (Otomatik güncelleme .exe sürümünde aktiftir)</span>`
             }
+            <button type="button" class="btn btn-secondary" id="btn-test-network">İnternet Bağlantısını Test Et</button>
             <a class="btn btn-secondary" href="https://github.com/mehmet-arch/trying-new-thnigs/releases" target="_blank" rel="noopener">
               GitHub Sürümlerini Gör
             </a>
           </div>
+          <div id="network-test-results" style="margin-top:14px;"></div>
         </section>
 
         <section class="card">
@@ -646,6 +653,34 @@ export function renderSettingsView(container, ctx) {
     });
     document.getElementById('btn-open-db-folder')?.addEventListener('click', () => {
       desktop?.openDataFolder();
+    });
+
+    document.getElementById('btn-test-network')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-test-network');
+      const box = document.getElementById('network-test-results');
+      btn.disabled = true;
+      box.innerHTML = `<div class="form-help"><span class="spinner spinner-sm"></span> Kaynaklar test ediliyor...</div>`;
+      try {
+        const res = await apiRequest('/api/settings/network-test');
+        box.innerHTML = `
+          <div style="display:grid; gap:6px;">
+            ${res.checks
+              .map(
+                (c) => `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; background:var(--bg-subtle); border-radius:8px; font-size:12.5px;">
+                  <strong>${esc(c.name)}</strong>
+                  <span class="badge ${c.ok ? 'badge-success' : 'badge-danger'} mono">${esc(c.status)} (${c.ms} ms)</span>
+                </div>
+              `
+              )
+              .join('')}
+          </div>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="alert-box alert-danger">${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     const onLiveStatus = (ev) => {

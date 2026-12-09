@@ -1,5 +1,6 @@
 import express from 'express';
 import { buildSearchText, getSettings, saveSettings, todayIso } from '../db.js';
+import { runNetworkDiagnostics } from '../isbnService.js';
 
 function cleanStringList(arr) {
   if (!Array.isArray(arr)) return [];
@@ -17,6 +18,11 @@ function cleanStringList(arr) {
 
 export function createSettingsRoutes(db, { requireAuth, requireTeacher }) {
   const router = express.Router();
+
+  router.get('/network-test', requireTeacher, async (req, res) => {
+    const checks = await runNetworkDiagnostics();
+    res.json({ checks });
+  });
 
   router.get('/', requireAuth, (req, res) => {
     res.json({ settings: getSettings(db) });
