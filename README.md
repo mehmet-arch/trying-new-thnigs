@@ -1,6 +1,6 @@
 # Lise Kütüphane Yönetim Sistemi
 
-4.000+ kitaplık lise kütüphaneleri için geliştirilmiş, nöbetçi öğrencilerin kolayca kullanabileceği, yüksek düzeyde özelleştirilebilir, **Türkçe** kütüphane yönetim uygulaması.
+1.000+ kitaplık lise kütüphaneleri için geliştirilmiş, nöbetçi öğrencilerin kolayca kullanabileceği, yüksek düzeyde özelleştirilebilir, **Türkçe** kütüphane yönetim uygulaması.
 
 ## Öne Çıkan Özellikler
 
