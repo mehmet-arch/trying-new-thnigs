@@ -30,6 +30,7 @@ export function renderSettingsView(container, ctx) {
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lists">Kategoriler, Raflar, Bölümler &amp; Sınıflar</button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="accounts">Hesaplar &amp; Güvenlik</button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="backup">Yedekleme &amp; Geri Yükleme</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="updates">Güncellemeler &amp; Sürüm</button>
     </div>
 
     <div id="settings-pane"></div>
@@ -54,6 +55,7 @@ export function renderSettingsView(container, ctx) {
     else if (activeTab === 'lists') renderListsTab();
     else if (activeTab === 'accounts') renderAccountsTab();
     else if (activeTab === 'backup') renderBackupTab();
+    else if (activeTab === 'updates') renderUpdatesTab();
   }
 
   function renderGeneralTab() {
@@ -527,6 +529,135 @@ export function renderSettingsView(container, ctx) {
         showToast(err.message, 'error', 5000);
       }
     });
+  }
+
+  async function renderUpdatesTab() {
+    const desktop = window.kutuphaneDesktop;
+    let version = '1.0.0';
+    let dbPath = 'Yerel SQLite (data/library.db)';
+    let uState = { status: 'idle', message: '' };
+
+    try {
+      if (desktop?.isDesktop) {
+        const info = await desktop.getAppInfo();
+        version = info.version || version;
+        dbPath = info.dbPath || dbPath;
+        uState = info.updateState || uState;
+      } else {
+        const health = await apiRequest('/api/health');
+        if (health.version) version = health.version;
+      }
+    } catch {
+      // fallback to defaults
+    }
+
+    const renderStatusHtml = (st) => {
+      if (!st || st.status === 'idle') {
+        return `<p class="text-secondary" style="margin:0;">Yeni sürümleri ve hata düzeltmelerini tek tıkla kontrol edebilirsiniz.</p>`;
+      }
+      if (st.status === 'checking') {
+        return `<p style="margin:0;"><span class="spinner spinner-sm"></span> ${esc(st.message)}</p>`;
+      }
+      if (st.status === 'available') {
+        return `
+          <div class="alert-box alert-info" style="margin:0 0 12px;">
+            <strong>${esc(st.message)}</strong>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-st-dl-update">Güncellemeyi İndir</button>
+        `;
+      }
+      if (st.status === 'downloading') {
+        return `
+          <p style="margin:0 0 8px;"><strong>${esc(st.message)}</strong></p>
+          <div class="bar-track"><div class="bar-fill" style="width:${Number(st.percent || 0)}%"></div></div>
+        `;
+      }
+      if (st.status === 'downloaded') {
+        return `
+          <div class="alert-box alert-info" style="margin:0 0 12px;">
+            <strong>${esc(st.message)}</strong>
+          </div>
+          <button type="button" class="btn btn-warm" id="btn-st-install-update">Yeniden Başlat ve Kur</button>
+        `;
+      }
+      if (st.status === 'not-available') {
+        return `<div class="alert-box alert-info" style="margin:0;">${esc(st.message)}</div>`;
+      }
+      return `<div class="alert-box alert-warning" style="margin:0;">${esc(st.message)}</div>`;
+    };
+
+    pane.innerHTML = `
+      <div class="two-col-grid">
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Uygulama Sürümü &amp; Otomatik Güncelleme</h2>
+              <p class="form-help" style="margin:2px 0 0;">Ücretsiz GitHub Releases üzerinden otomatik güncelleme desteği.</p>
+            </div>
+            <span class="badge badge-accent mono">v${esc(version)}</span>
+          </div>
+
+          <div id="updates-status-box" style="margin-bottom:16px;">
+            ${renderStatusHtml(uState)}
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            ${
+              desktop?.isDesktop
+                ? `<button type="button" class="btn btn-primary" id="btn-check-updates">Güncellemeleri Kontrol Et</button>`
+                : `<span class="badge badge-neutral">Tarayıcı Modu (Otomatik güncelleme .exe sürümünde aktiftir)</span>`
+            }
+            <a class="btn btn-secondary" href="https://github.com/mehmet-arch/trying-new-thnigs/releases" target="_blank" rel="noopener">
+              GitHub Sürümlerini Gör
+            </a>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">Veritabanı Güvenliği</h2></div>
+          <p class="text-secondary" style="margin-top:0;">
+            Güncelleme yapıldığında okulunuzun kitapları, kullanıcıları ve ödünç geçmişi <strong>kesinlikle silinmez</strong>.
+            Veritabanı uygulama klasöründen bağımsız güvenli bir konumda tutulur:
+          </p>
+          <div class="mono" style="padding:10px 12px; background:var(--bg-subtle); border-radius:8px; font-size:12px; word-break:break-all; margin-bottom:14px;">
+            ${esc(dbPath)}
+          </div>
+          ${
+            desktop?.isDesktop
+              ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-open-db-folder">Veritabanı Klasörünü Aç</button>`
+              : ''
+          }
+        </section>
+      </div>
+    `;
+
+    const bindUpdateActions = () => {
+      document.getElementById('btn-st-dl-update')?.addEventListener('click', () => {
+        desktop?.downloadUpdate();
+      });
+      document.getElementById('btn-st-install-update')?.addEventListener('click', () => {
+        desktop?.installUpdate();
+      });
+    };
+    bindUpdateActions();
+
+    document.getElementById('btn-check-updates')?.addEventListener('click', async () => {
+      await desktop?.checkForUpdates();
+    });
+    document.getElementById('btn-open-db-folder')?.addEventListener('click', () => {
+      desktop?.openDataFolder();
+    });
+
+    const onLiveStatus = (ev) => {
+      const box = document.getElementById('updates-status-box');
+      if (!box) {
+        window.removeEventListener('kutuphane-update-status', onLiveStatus);
+        return;
+      }
+      box.innerHTML = renderStatusHtml(ev.detail);
+      bindUpdateActions();
+    };
+    window.addEventListener('kutuphane-update-status', onLiveStatus);
   }
 
   renderPane();

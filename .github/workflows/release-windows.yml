@@ -1,0 +1,35 @@
+name: Windows Kurulum (.exe) ve Otomatik Güncelleme Yayını
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows (.exe) Derle ve Yayınla
+    runs-on: windows-latest
+
+    steps:
+      - name: Kaynak kodları indir
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bağımlılıkları yükle
+        run: npm install
+
+      - name: Otomatik testleri çalıştır
+        run: npm test
+
+      - name: Windows .exe kurulum dosyasını derle ve GitHub Releases'a yayınla
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --publish always

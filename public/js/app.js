@@ -279,10 +279,13 @@ function renderShell() {
           <strong style="font-family:var(--font-serif);">${esc(appState.settings.library_name)}</strong>
           <span style="font-size:12px;">${isTeacher ? 'Öğretmen' : 'Nöbetçi'}</span>
         </header>
+        <div id="desktop-update-banner" style="display:none;"></div>
         <main class="page-container" id="page-root"></main>
       </div>
     </div>
   `;
+
+  renderDesktopUpdateBanner(appState.updateState);
 
   const sidebar = document.getElementById('app-sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');
@@ -346,6 +349,58 @@ function navigate(route) {
   else if (route === 'stats') renderStatsView(pageRoot, ctx);
   else if (route === 'settings') renderSettingsView(pageRoot, ctx);
   else renderDeskView(pageRoot, ctx);
+}
+
+function renderDesktopUpdateBanner(state) {
+  const bar = document.getElementById('desktop-update-banner');
+  if (!bar || !state || !window.kutuphaneDesktop?.isDesktop) return;
+
+  if (state.status === 'available') {
+    bar.style.display = 'flex';
+    bar.style.cssText =
+      'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 24px; background:var(--accent-soft); border-bottom:1px solid #c2dfd0; font-size:13.5px;';
+    bar.innerHTML = `
+      <div>
+        <strong>Yeni sürüm mevcut (v${esc(state.availableVersion)})!</strong>
+        <span class="text-secondary"> Veritabanınız ve kitap kayıtlarınız korunur.</span>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-banner-dl-update">Güncellemeyi İndir</button>
+    `;
+    document.getElementById('btn-banner-dl-update')?.addEventListener('click', () => {
+      window.kutuphaneDesktop.downloadUpdate();
+    });
+  } else if (state.status === 'downloading') {
+    bar.style.display = 'flex';
+    bar.style.cssText =
+      'display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 24px; background:var(--accent-soft); border-bottom:1px solid #c2dfd0; font-size:13.5px;';
+    bar.innerHTML = `
+      <div><strong>Güncelleme indiriliyor...</strong> %${Number(state.percent || 0)}</div>
+      <div style="width:180px; height:8px; background:#d5e7de; border-radius:99px; overflow:hidden;">
+        <div style="width:${Number(state.percent || 0)}%; height:100%; background:var(--accent);"></div>
+      </div>
+    `;
+  } else if (state.status === 'downloaded') {
+    bar.style.display = 'flex';
+    bar.style.cssText =
+      'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 24px; background:var(--shelf-bg); border-bottom:1px solid var(--shelf-border); font-size:13.5px;';
+    bar.innerHTML = `
+      <div><strong>Yeni sürüm (v${esc(state.availableVersion)}) kurulum için hazır!</strong></div>
+      <button type="button" class="btn btn-warm btn-sm" id="btn-banner-install-update">Yeniden Başlat ve Güncelle</button>
+    `;
+    document.getElementById('btn-banner-install-update')?.addEventListener('click', () => {
+      window.kutuphaneDesktop.installUpdate();
+    });
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+if (window.kutuphaneDesktop?.isDesktop) {
+  window.kutuphaneDesktop.onUpdateStatus((state) => {
+    appState.updateState = state;
+    renderDesktopUpdateBanner(state);
+    window.dispatchEvent(new CustomEvent('kutuphane-update-status', { detail: state }));
+  });
 }
 
 boot();

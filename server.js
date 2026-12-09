@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAuthMiddleware } from './src/auth.js';
@@ -11,6 +12,7 @@ import { createUsersRoutes } from './src/routes/usersRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 
 export function createApp(dbPath) {
   const db = initDatabase(dbPath);
@@ -27,7 +29,7 @@ export function createApp(dbPath) {
   app.use('/api/settings', createSettingsRoutes(db, auth));
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, version: pkg.version });
   });
 
   const publicDir = path.join(__dirname, 'public');

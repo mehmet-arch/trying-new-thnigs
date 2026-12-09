@@ -2,11 +2,20 @@
   "name": "lise-kutuphane-yonetim-sistemi",
   "version": "1.0.0",
   "description": "Lise Kütüphanesi Kitap, Kullanıcı ve Ödünç Yönetim Uygulaması",
-  "main": "server.js",
+  "license": "MIT",
+  "author": "Lise Kütüphane Açık Kaynak Projesi",
+  "main": "electron/main.js",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mehmet-arch/trying-new-thnigs.git"
+  },
   "scripts": {
     "start": "node --no-warnings=ExperimentalWarning server.js",
     "dev": "node --no-warnings=ExperimentalWarning --watch server.js",
+    "desktop": "electron .",
+    "build:win": "electron-builder --win",
+    "release:win": "electron-builder --win --publish always",
     "test": "node --no-warnings=ExperimentalWarning tests/api.test.js"
   },
   "bugs": {
@@ -14,8 +23,62 @@
   },
   "homepage": "https://github.com/mehmet-arch/trying-new-thnigs#readme",
   "dependencies": {
+    "electron-updater": "^6.6.2",
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "electron": "^36.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "tr.okul.lisekutuphane",
+    "productName": "Lise Kütüphane Yönetim Sistemi",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "public/**/*",
+      "build/icon.png",
+      "server.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Lise-Kutuphane-Kurulum-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lise Kütüphane",
+      "installerLanguages": [
+        "tr_TR"
+      ],
+      "language": "1055",
+      "unicode": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mehmet-arch",
+        "repo": "trying-new-thnigs",
+        "releaseType": "release"
+      }
+    ]
   }
 }
